@@ -31,60 +31,13 @@ jobs:
           make ${args} nashc_defconfig
           make -j$(nproc) ${args}
 
-      - name: Create AnyKernel3 Script
-        run: |
-          cat << 'EOF' > anykernel.sh
-### AnyKernel3 Ramdisk Mod Script
-## Realme 8 4G / RMX3085 / nashc
-
-properties() { '
-kernel.string=Nashc Kernel - KernelSU + NoMount + OWE
-do.devicecheck=1
-do.modules=0
-do.systemless=1
-do.cleanup=1
-do.cleanuponabort=0
-device.name1=nashc
-device.name2=RMX3085
-device.name3=RMX3085L1
-device.name4=
-device.name5=
-supported.versions=
-supported.patchlevels=
-supported.vendorpatchlevels=
-'; }
-
-### Boot partition
-BLOCK=boot;
-IS_SLOT_DEVICE=0;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
-
-### Import AnyKernel3
-. tools/ak3-core.sh;
-
-ui_print " ";
-ui_print "========================================";
-ui_print " Realme 8 4G / nashc Kernel";
-ui_print " KernelSU + NoMount + Camera OWE";
-ui_print "========================================";
-ui_print " ";
-ui_print "Preserving current ramdisk and DTB...";
-ui_print "Replacing kernel only...";
-ui_print " ";
-
-dump_boot;
-write_boot;
-
-ui_print " ";
-ui_print "Kernel flash completed.";
-EOF
-
       - name: Package with AnyKernel3
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
-          cp anykernel.sh AnyKernel3/anykernel.sh
+          
+          # Copy the working anykernel.sh directly from the kernel source
+          cp kernel-source/anykernel.sh AnyKernel3/anykernel.sh
           
           IMG_PATH="out/arch/arm64/boot"
           for img in Image.gz-dtb Image-dtb Image.gz Image; do
