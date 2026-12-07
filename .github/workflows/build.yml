@@ -13,20 +13,26 @@ jobs:
           wget --tries=5 --timeout=30 --retry-connrefused -O clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
           tar -C clang/ -xzf clang.tar.gz
 
-      - name: Pull Clean Kernel Source
+      - name: Pull Kernel Source
         run: |
-          # Use the clean branch that doesn't have broken submodules
+          # Use the clean branch
           git clone --depth=1 https://github.com/pradeepdhibar/android_kernel_realme_nashc -b lineage-23.2-nashc kernel-source
 
-      - name: Inject KernelSU-Next (Manual Mode)
+      - name: Inject KernelSU-Next Legacy (Forced Manual Hooks)
         run: |
           cd kernel-source
-          # Official setup script with the 'manual' flag
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy manual
           
-          # Force enable manual hooks in the defconfig
+          # Download the driver files directly
+          git clone --depth=1 -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
+          
+          # Move the driver into the kernel source
+          mkdir -p drivers/kernelsu
+          cp -rT KernelSU-Next/kernel drivers/kernelsu/
+          
+          # FORCE the manual hooks in the defconfig
           echo "CONFIG_KSU=y" >> arch/arm64/configs/nashc_defconfig
           echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/nashc_defconfig
+          
           cd ..
 
       - name: Build Kernel
@@ -43,16 +49,47 @@ jobs:
           make ${args} nashc_defconfig
           make -j$(nproc) ${args}
 
-      - name: Package with AnyKernel3
+      - name: Package with AnyKernel3 (Working Script)
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
           
-          # Copy the anykernel.sh from the clean branch (if it exists)
-          if [ -f kernel-source/anykernel.sh ]; then
-            cp kernel-source/anykernel.sh AnyKernel3/anykernel.sh
-          fi
-          
+          # Create the exact working anykernel.sh you shared
+          cat << 'EOF' > AnyKernel3/anykernel.sh
+### AnyKernel3 Ramdisk Mod Script
+## Realme 8 4G / RMX3085 / nashc
+
+properties() { '
+kernel.string=Nashc Kernel - KernelSU-Next
+do.devicecheck=1
+do.modules=0
+do.systemless=1
+do.cleanup=1
+do.cleanuponabort=0
+device.name1=nashc
+device.name2=RMX3085
+device.name3=RMX3085L1
+'; }
+
+### Boot partition
+BLOCK=boot;
+IS_SLOT_DEVICE=0;
+RAMDISK_COMPRESSION=auto;
+PATCH_VBMETA_FLAG=auto;
+
+. tools/ak3-core.sh;
+
+ui_print "========================================";
+ui_print " Realme 8 4G / nashc Kernel";
+ui_print " KernelSU-Next";
+ui_print "========================================";
+
+dump_boot;
+write_boot;
+
+ui_print "Kernel flash completed.";
+EOF
+
           IMG_PATH="out/arch/arm64/boot"
           for img in Image.gz-dtb Image-dtb Image.gz Image; do
             if [[ -f "$IMG_PATH/$img" ]]; then
