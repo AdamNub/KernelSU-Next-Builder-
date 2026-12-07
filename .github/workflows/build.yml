@@ -4,23 +4,6 @@ on:
   workflow_dispatch:
 
 env:
-  CLANG_VER: clang-r487747
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev ccache zip python3
-
-name: Build Nashc Kernel
-
-on:
-  workflow_dispatch:
-
-env:
   CLANG_VER: clang-r547379
 
 jobs:
@@ -99,7 +82,6 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
 
-          # Base64 encoded script to avoid YAML errors
           echo "IyMjIEFueUtlcm5lbDMgUmFtZGlzayBNb2QgU2NyaXB0CiMjIFJlYWxtZSA4IDRHIC8gUk1YMzA4NSAvIG5hc2hjCgpwcm9wZXJ0aWVzKCkgeyAnCmtlcm5lbC5zdHJpbmc9TmFzaGMgS2VybmVsIC0gS2VybmVsU1UgKyBOb01vdW50ICsgT1dFCmRvLmRldmljZWNoZWNrPTEKZG8ubW9kdWxlcz0wCmRvLnN5c3RlbWxlc3M9MQpkby5jbGVhbnVwPTEKZG8uY2xlYW51cG9uYWJvcnQ9MApkZXZpY2UubmFtZTE9bmFzaGMKZGV2aWNlLm5hbWUyPVJNWDMwODUKZGV2aWNlLm5hbWUzPVJNWDMwODVMMQpkZXZpY2UubmFtZTQ9CmRldmljZS5uYW1lNT0Kc3VwcG9ydGVkLnZlcnNpb25zPQpzdXBwb3J0ZWQucGF0Y2hsZXZlbHM9CnN1cHBvcnRlZC52ZW5kb3JwYXRjaGxldmVscz0KJzsgfQoKIyMjIEJvb3QgcGFydGl0aW9uCkJMT0NLPWJvb3Q7CklTX1NMT1RfREVWSUNFPTA7ClJBTURJU0tfQ09NUFJFU1NJT049YXV0bzsKUEFUQ0hfVkJNRVRBX0ZMQUc9YXV0bzsKCiMjIyBJbXBvcnQgQW55S2VybmVsMwouIHRvb2xzL2FrMy1jb3JlLnNoOwoKdWlfcHJpbnQgIiAiOwp1aV9wcmludCAiPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09IjsKdWlfcHJpbnQgIiBSZWFsbWUgOCA0RyAvIG5hc2hjIEtlcm5lbCI7CnVpX3ByaW50ICIgS2VybmVsU1UgKyBOb01vdW50ICsgQ2FtZXJhIE9XRSI7CnVpX3ByaW50ICI9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0iOwp1aV9wcmludCAiICI7CnVpX3ByaW50ICJQcmVzZXJ2aW5nIGN1cnJlbnQgcmFtZGlzayBhbmQgRFRCLi4uIjsKdWlfcHJpbnQgIlJlcGxhY2luZyBrZXJuZWwgb25seS4uLiI7CnVpX3ByaW50ICIgIjsKCmR1bXBfYm9vdDsKd3JpdGVfYm9vdDsKCnVpX3ByaW50ICIgIjsKdWlfcHJpbnQgIktlcm5lbCBmbGFzaCBjb21wbGV0ZWQuIjsK" | base64 -d > AnyKernel3/anykernel.sh
 
           IMG_PATH="$GITHUB_WORKSPACE/out/arch/arm64/boot"
