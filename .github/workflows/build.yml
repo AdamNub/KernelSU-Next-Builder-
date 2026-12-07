@@ -39,6 +39,8 @@ jobs:
                 CLANG_TRIPLE=aarch64-linux-gnu-"
           cd kernel-source
           make ${args} nashc_defconfig
+          # FORCE BUILD OF Image.gz
+          make ${args} Image.gz
           make -j$(nproc) ${args}
 
       - name: Package with AnyKernel3
@@ -46,19 +48,19 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
           
-          # Grab the developer's anykernel.sh (if it exists)
           cp kernel-source/anykernel.sh AnyKernel3/anykernel.sh || echo "No anykernel.sh found in source, using default"
           
           IMG_PATH="out/arch/arm64/boot"
-          for img in Image.gz-dtb Image-dtb Image.gz Image; do
-            if [[ -f "$IMG_PATH/$img" ]]; then
-              cp "$IMG_PATH/$img" "AnyKernel3/$img"
-              break
-            fi
-          done
+          
+          # ONLY COPY Image.gz (Removed Image.gz-dtb from the list)
+          if [[ -f "$IMG_PATH/Image.gz" ]]; then
+            cp "$IMG_PATH/Image.gz" "AnyKernel3/Image.gz"
+          fi
+          
           if [[ -f "$IMG_PATH/dtbo.img" ]]; then
             cp "$IMG_PATH/dtbo.img" "AnyKernel3/dtbo.img"
           fi
+          
           DATE=$(date +'%Y-%m-%d_%H-%M')
           ZIP_NAME="Nashc-Kernel-KSUN-${DATE}.zip"
           (cd AnyKernel3 && zip -r "${ZIP_NAME}" .)
