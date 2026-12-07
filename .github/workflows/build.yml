@@ -1,112 +1,106 @@
-name: Universal Kernel Builder + KernelSU-Next
+name: Build Nashc Kernel (KernelSU-Next)
 
 on:
   workflow_dispatch:
-    inputs:
-      kernel_source:
-        description: '🔗 URL kernel source'
-        required: true
-        default: 'https://github.com/lynxdevproject/kernel-begonia'
-      kernel_branch:
-        description: '🌿 Branch kernel source'
-        required: true
-        default: 'main'
-      defconfig:
-        description: '🧪 Kernel defconfig'
-        required: true
-        default: 'begonia_user_defconfig'
-      anykernel:
-        description: '📦 Use AnyKernel3 packaging?'
-        required: true
-        type: boolean
-        default: true
-      anykernel_repo:
-        description: '🌐 URL AnyKernel3 repo'
-        required: false
-        default: 'https://github.com/osm0sis/AnyKernel3.git'
-      anykernel_branch:
-        description: '🌿 Branch of AnyKernel3'
-        required: false
-        default: 'master'
-      zip_name:
-        description: '📝 Output ZIP base name'
-        required: false
-        default: 'ReogKernelSU'
-      developer:
-        description: '👤 Developer name/ID'
-        required: false
-        default: 'lynx@workspace'
-      enable_kernelsu_next:
-        description: '🔘 Enable KernelSU-Next patch?'
-        required: true
-        type: boolean
-        default: false
 
 jobs:
-  build-kernel:
+  build:
     runs-on: ubuntu-latest
-    env:
-      TZ: Asia/Jakarta
-      OUT_DIR: out
-
     steps:
-      - name: 🧰 Setup Toolchain
+      - name: 🧰 Setup Toolchain (LineageOS Clang)
         run: |
-          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 aarch64-linux-android-4.9
-          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 arm-linux-androideabi-4.9
-          mkdir clang && curl -s https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android14-dev/clang-r487747c.tar.gz -RLO && tar -C clang/ -xf clang-*.tar.gz
+          mkdir -p clang
+          wget --tries=5 --timeout=30 --retry-connrefused -O clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
+          tar -C clang/ -xzf clang.tar.gz
 
       - name: ⏱️ Pull Kernel Source
         run: |
-          git clone --depth=1 ${{ github.event.inputs.kernel_source }} -b ${{ github.event.inputs.kernel_branch }} kernel-source
-
-      - name: 🧙 Inject KernelSU-Next
-        if: ${{ github.event.inputs.enable_kernelsu_next }}
-        run: |
-          git clone --depth=1 https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU
-          bash KernelSU/tools/init_kernelsu.sh kernel-source
+          # Pulling the exact release branch you found
+          git clone --depth=1 --recurse-submodules https://github.com/pradeepdhibar/android_kernel_realme_nashc -b nashc-axion-ksu-bxx-nomount-release kernel-source
 
       - name: ⚙️ Build Kernel
         run: |
-          export KBUILD_BUILD_USER="${{ github.event.inputs.developer }}"
+          export KBUILD_BUILD_USER="AdamNub"
           export KBUILD_BUILD_HOST="workspace"
-          export PATH=$GITHUB_WORKSPACE/clang/bin:${PATH}
+          export PATH="$GITHUB_WORKSPACE/clang/bin:${PATH}"
           args="ARCH=arm64 \
                 LLVM=1 \
                 LLVM_IAS=1 \
                 O=../out \
-                CLANG_TRIPLE=aarch64-linux-gnu- \
-                CROSS_COMPILE=$GITHUB_WORKSPACE/aarch64-linux-android-4.9/bin/aarch64-linux-android- \
-                CROSS_COMPILE_ARM32=$GITHUB_WORKSPACE/arm-linux-androideabi-4.9/bin/arm-linux-androideabi-"
+                CLANG_TRIPLE=aarch64-linux-gnu-"
           cd kernel-source
-          make ${args} ${{ github.event.inputs.defconfig }}
+          make ${args} nashc_defconfig
           make -j$(nproc) ${args}
 
-      - name: 📦 Package with AnyKernel3
-        if: ${{ github.event.inputs.anykernel }}
+      - name: 📦 Package with AnyKernel3 & Working Script
         run: |
-          git clone --depth=1 -b "${{ github.event.inputs.anykernel_branch }}" "${{ github.event.inputs.anykernel_repo }}" AnyKernel3
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
+          
+          # Write the exact working anykernel.sh you shared
+          cat << 'EOF' > AnyKernel3/anykernel.sh
+### AnyKernel3 Ramdisk Mod Script
+## Realme 8 4G / RMX3085 / nashc
+
+properties() { '
+kernel.string=Nashc Kernel - KernelSU + NoMount + OWE
+do.devicecheck=1
+do.modules=0
+do.systemless=1
+do.cleanup=1
+do.cleanuponabort=0
+device.name1=nashc
+device.name2=RMX3085
+device.name3=RMX3085L1
+device.name4=
+device.name5=
+supported.versions=
+supported.patchlevels=
+supported.vendorpatchlevels=
+'; }
+
+### Boot partition
+BLOCK=boot;
+IS_SLOT_DEVICE=0;
+RAMDISK_COMPRESSION=auto;
+PATCH_VBMETA_FLAG=auto;
+
+### Import AnyKernel3
+. tools/ak3-core.sh;
+
+ui_print " ";
+ui_print "========================================";
+ui_print " Realme 8 4G / nashc Kernel";
+ui_print " KernelSU + NoMount + Camera OWE";
+ui_print "========================================";
+ui_print " ";
+ui_print "Preserving current ramdisk and DTB...";
+ui_print "Replacing kernel only...";
+ui_print " ";
+
+dump_boot;
+write_boot;
+
+ui_print " ";
+ui_print "Kernel flash completed.";
+EOF
+
           IMG_PATH="out/arch/arm64/boot"
           for img in Image.gz-dtb Image-dtb Image.gz Image; do
-            if [[ -f $IMG_PATH/$img ]]; then
-              cp $IMG_PATH/$img AnyKernel3/$img
+            if [[ -f "$IMG_PATH/$img" ]]; then
+              cp "$IMG_PATH/$img" "AnyKernel3/$img"
               break
             fi
           done
-          if [[ -f $IMG_PATH/dtbo.img ]]; then
-            cp $IMG_PATH/dtbo.img AnyKernel3/dtbo.img
+          if [[ -f "$IMG_PATH/dtbo.img" ]]; then
+            cp "$IMG_PATH/dtbo.img" "AnyKernel3/dtbo.img"
           fi
           DATE=$(date +'%Y-%m-%d_%H-%M')
-          ZIP_NAME="${{ github.event.inputs.zip_name }}-${{ github.event.inputs.developer }}-${DATE}.zip"
-          cd AnyKernel3
-          zip -r "${ZIP_NAME}" *
+          ZIP_NAME="Nashc-Kernel-KSUN-${DATE}.zip"
+          (cd AnyKernel3 && zip -r "${ZIP_NAME}" .)
 
       - name: ☁️ Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kernel-${{ github.event.inputs.developer }}
-          path: |
-            AnyKernel3/*.zip
-            out/arch/arm64/boot/Image*
-            out/arch/arm64/boot/dtbo.img
+          name: Nashc-Kernel-KSUN
+          path: AnyKernel3/*.zip
