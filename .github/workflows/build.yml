@@ -15,16 +15,24 @@ jobs:
 
       - name: Pull Kernel Source
         run: |
-          # Use the Axion branch which has the hooks
-          git clone --depth=1 https://github.com/pradeepdhibar/android_kernel_realme_nashc -b nashc-axion-ksu-bxx-nomount-release kernel-source
+          git clone --depth=1 https://github.com/pradeepdhibar/android_kernel_realme_nashc -b lineage-23.2-nashc kernel-source
 
-      - name: Inject KernelSU-Next (FORCE MANUAL MODE)
+      - name: Install Coccinelle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y coccinelle
+
+      - name: Inject KernelSU-Next and Patch Hooks
         run: |
           cd kernel-source
-          # THE FIX: Add the word 'manual' to the end of the command
+          # 1. Inject the driver with manual flag
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy manual
           
-          # Force manual hooks in the defconfig
+          # 2. Use Coccinelle to automatically add the hooks
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/manual_hooks.cocci" -o hooks.cocci
+          spatch --sp-file hooks.cocci --in-place --dir . --include-headers
+          
+          # 3. Force the config flags
           echo "CONFIG_KSU=y" >> arch/arm64/configs/nashc_defconfig
           echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/nashc_defconfig
           cd ..
@@ -49,7 +57,6 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
           
-          # YOUR EXACT WORKING SCRIPT
           echo "IyMjIEFueUtlcm5lbDMgUmFtZGlzayBNb2QgU2NyaXB0CiMjIFJlYWxtZSA4IDRHIC8gUk1YMzA4NSAvIG5hc2hjCgpwcm9wZXJ0aWVzKCkgeyAnCmtlcm5lbC5zdHJpbmc9TmFzaGMgS2VybmVsIC0gS2VybmVsU1UgKyBOb01vdW50ICsgT1dFCmRvLmRldmljZWNoZWNrPTEKZG8ubW9kdWxlcz0wCmRvLnN5c3RlbWxlc3M9MQpkby5jbGVhbnVwPTEKZG8uY2xlYW51cG9uYWJvcnQ9MApkZXZpY2UubmFtZTE9bmFzaGMKZGV2aWNlLm5hbWUyPVJNWDMwODUKZGV2aWNlLm5hbWUzPVJNWDMwODVMMQpkZXZpY2UubmFtZTQ9CmRldmljZS5uYW1lNT0Kc3VwcG9ydGVkLnZlcnNpb25zPQpzdXBwb3J0ZWQucGF0Y2hsZXZlbHM9CnN1cHBvcnRlZC52ZW5kb3JwYXRjaGxldmVscz0KJzsgfQoKIyMjIEJvb3QgcGFydGl0aW9uCkJMT0NLPWJvb3Q7CklTX1NMT1RfREVWSUNFPTA7ClJBTURJU0tfQ09NUFJFU1NJT049YXV0bzsKUEFUQ0hfVkJNRVRBX0ZMQUc9YXV0bzsKCiMjIyBJbXBvcnQgQW55S2VybmVsMwouIHRvb2xzL2FrMy1jb3JlLnNoOwoKdWlfcHJpbnQgIiAiOwp1aV9wcmludCAiPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09IjsKdWlfcHJpbnQgIiBSZWFsbWUgOCA0RyAvIG5hc2hjIEtlcm5lbCI7CnVpX3ByaW50ICIgS2VybmVsU1UgKyBOb01vdW50ICsgQ2FtZXJhIE9XRSI7CnVpX3ByaW50ICI9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0iOwp1aV9wcmludCAiICI7CnVpX3ByaW50ICJQcmVzZXJ2aW5nIGN1cnJlbnQgcmFtZGlzayBhbmQgRFRCLi4uIjsKdWlfcHJpbnQgIlJlcGxhY2luZyBrZXJuZWwgb25seS4uLiI7CnVpX3ByaW50ICIgIjsKCmR1bXBfYm9vdDsKd3JpdGVfYm9vdDsKCnVpX3ByaW50ICIgIjsKdWlfcHJpbnQgIktlcm5lbCBmbGFzaCBjb21wbGV0ZWQuIjsK" | base64 -d > AnyKernel3/anykernel.sh
           
           IMG_PATH="out/arch/arm64/boot"
