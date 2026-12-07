@@ -31,12 +31,9 @@ jobs:
           make ${args} nashc_defconfig
           make -j$(nproc) ${args}
 
-      - name: Package with AnyKernel3
+      - name: Create AnyKernel3 Script
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
-          
-          cat << 'EOF' > AnyKernel3/anykernel.sh
+          cat << 'EOF' > anykernel.sh
 ### AnyKernel3 Ramdisk Mod Script
 ## Realme 8 4G / RMX3085 / nashc
 
@@ -83,6 +80,12 @@ ui_print " ";
 ui_print "Kernel flash completed.";
 EOF
 
+      - name: Package with AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
+          cp anykernel.sh AnyKernel3/anykernel.sh
+          
           IMG_PATH="out/arch/arm64/boot"
           for img in Image.gz-dtb Image-dtb Image.gz Image; do
             if [[ -f "$IMG_PATH/$img" ]]; then
