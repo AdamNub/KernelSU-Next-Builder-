@@ -13,20 +13,28 @@ jobs:
           wget --tries=5 --timeout=30 --retry-connrefused -O clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
           tar -C clang/ -xzf clang.tar.gz
 
-      - name: Pull Kernel Source (Ignore Submodules)
+      - name: Pull Kernel Source
         run: |
-          # We removed --recurse-submodules so it doesn't fail on the private link
+          # Clone without submodules so it doesn't crash
           git clone --depth=1 https://github.com/pradeepdhibar/android_kernel_realme_nashc -b nashc-axion-ksu-bxx-nomount-release kernel-source
 
-      - name: Inject KernelSU-Next Legacy
+      - name: Inject Developer's Custom KernelSU
         run: |
-          # Manually download the official KernelSU-Next driver
-          git clone --depth=1 -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git temp-ksu
+          # Download the exact KernelSU fork the developer used via ZIP
+          wget -O ksu.zip https://github.com/backslashxx/KernelSU/archive/refs/heads/master.zip
+          unzip -q ksu.zip
           
-          # Move it into the kernel source
+          # Replace the empty submodule folder with the downloaded one
           rm -rf kernel-source/KernelSU
-          mv temp-ksu kernel-source/KernelSU
-          rm -rf temp-ksu
+          mv KernelSU-master kernel-source/KernelSU
+          
+          # Also download the NoMount submodule
+          wget -O nomount.zip https://github.com/maxsteeel/nomount/archive/refs/heads/master.zip
+          unzip -q nomount.zip
+          rm -rf kernel-source/NoMount
+          mv nomount-master kernel-source/NoMount
+          
+          rm -f ksu.zip nomount.zip
 
       - name: Build Kernel
         run: |
@@ -47,7 +55,6 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
           
-          # Copy the anykernel.sh from the kernel source
           cp kernel-source/anykernel.sh AnyKernel3/anykernel.sh
           
           IMG_PATH="out/arch/arm64/boot"
