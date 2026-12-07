@@ -1,6 +1,9 @@
 name: Build Nashc Kernel
 
 on:
+name: Build Nashc Kernel
+
+on:
   workflow_dispatch:
 
 env:
@@ -32,13 +35,21 @@ jobs:
         run: |
           cd kernel-source
 
+          # Remove old submodule + dangling symlink/dir
           rm -rf KernelSU drivers/kernelsu
           rm -f .gitmodules
 
-          git clone --depth=1 -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
-          mkdir -p drivers/kernelsu
-          cp -rT KernelSU-Next/kernel drivers/kernelsu/
+          # FULL clone (not shallow) so the driver can compute a real version
+          git clone -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
 
+          # Symlink like the official setup (keeps git info reachable)
+          ln -sfn ../KernelSU-Next/kernel drivers/kernelsu
+
+          echo "=== KSU commit count (version) ==="
+          git -C KernelSU-Next rev-list --count HEAD
+          git -C KernelSU-Next describe --tags --always || true
+
+          # Make sure the build system includes the driver
           grep -q 'kernelsu' drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
           grep -q 'kernelsu' drivers/Kconfig || sed -i '$i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
@@ -48,8 +59,19 @@ jobs:
           echo "CONFIG_KSU=y" >> arch/arm64/configs/nashc_defconfig
           echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/nashc_defconfig
 
+      - name: Debug KSU hooks
+        run: |
+          cd kernel-source
+          echo "=== Kbuild: lines mentioning hook ==="
+          grep -n -i "hook" drivers/kernelsu/Kbuild || true
+          echo "=== Kbuild 195-230 ==="
+          sed -n '195,230p' drivers/kernelsu/Kbuild || true
+          echo "=== ksu hook calls in kernel source ==="
+          grep -rn "ksu_" fs/ kernel/ security/ drivers/input/ include/ --include=*.c --include=*.h 2>/dev/null | head -60 || true
+
       - name: Build Kernel
         run: |
+          set -o pipefail
           export KBUILD_BUILD_USER="AdamNub"
           export KBUILD_BUILD_HOST="workspace"
           export PATH="$GITHUB_WORKSPACE/clang/bin:${PATH}"
@@ -74,8 +96,18 @@ jobs:
             exit 1
           }
 
-          make -j"$(nproc)" "${ARGS[@]}" Image.gz dtbs
+          make -j"$(nproc)" "${ARGS[@]}" Image.gz dtbs 2>&1 | tee "$GITHUB_WORKSPACE/build.log" || {
+            echo ""
+            echo "=================== FIRST ERRORS ==================="
+            grep -n -m 15 -E "error:|\*\*\*|KernelSU" "$GITHUB_WORKSPACE/build.log" || true
+            echo "===================================================="
+            exit 1
+          }
+
           make -j"$(nproc)" "${ARGS[@]}" dtbo.img || true
+
+          echo "=== KernelSU version info from build ==="
+          grep -n -i "KernelSU" "$GITHUB_WORKSPACE/build.log" | head -20 || true
 
       - name: Package with AnyKernel3
         run: |
