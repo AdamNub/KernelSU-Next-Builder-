@@ -13,28 +13,21 @@ jobs:
           wget --tries=5 --timeout=30 --retry-connrefused -O clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
           tar -C clang/ -xzf clang.tar.gz
 
-      - name: Pull Kernel Source
+      - name: Pull Clean Kernel Source
         run: |
-          # Clone without submodules so it doesn't crash
-          git clone --depth=1 https://github.com/pradeepdhibar/android_kernel_realme_nashc -b nashc-axion-ksu-bxx-nomount-release kernel-source
+          # Use the clean branch that doesn't have broken submodules
+          git clone --depth=1 https://github.com/pradeepdhibar/android_kernel_realme_nashc -b lineage-23.2-nashc kernel-source
 
-      - name: Inject Developer's Custom KernelSU
+      - name: Inject KernelSU-Next (Manual Mode)
         run: |
-          # Download the exact KernelSU fork the developer used via ZIP
-          wget -O ksu.zip https://github.com/backslashxx/KernelSU/archive/refs/heads/master.zip
-          unzip -q ksu.zip
+          cd kernel-source
+          # Official setup script with the 'manual' flag
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy manual
           
-          # Replace the empty submodule folder with the downloaded one
-          rm -rf kernel-source/KernelSU
-          mv KernelSU-master kernel-source/KernelSU
-          
-          # Also download the NoMount submodule
-          wget -O nomount.zip https://github.com/maxsteeel/nomount/archive/refs/heads/master.zip
-          unzip -q nomount.zip
-          rm -rf kernel-source/NoMount
-          mv nomount-master kernel-source/NoMount
-          
-          rm -f ksu.zip nomount.zip
+          # Force enable manual hooks in the defconfig
+          echo "CONFIG_KSU=y" >> arch/arm64/configs/nashc_defconfig
+          echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/nashc_defconfig
+          cd ..
 
       - name: Build Kernel
         run: |
@@ -55,7 +48,10 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
           
-          cp kernel-source/anykernel.sh AnyKernel3/anykernel.sh
+          # Copy the anykernel.sh from the clean branch (if it exists)
+          if [ -f kernel-source/anykernel.sh ]; then
+            cp kernel-source/anykernel.sh AnyKernel3/anykernel.sh
+          fi
           
           IMG_PATH="out/arch/arm64/boot"
           for img in Image.gz-dtb Image-dtb Image.gz Image; do
