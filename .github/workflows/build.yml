@@ -1,4 +1,4 @@
-name: Build Nashc Kernel (KernelSU-Next)
+name: Build Nashc Kernel
 
 on:
   workflow_dispatch:
@@ -7,18 +7,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: 🧰 Setup Toolchain (LineageOS Clang)
+      - name: Setup Toolchain
         run: |
           mkdir -p clang
           wget --tries=5 --timeout=30 --retry-connrefused -O clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
           tar -C clang/ -xzf clang.tar.gz
 
-      - name: ⏱️ Pull Kernel Source
+      - name: Pull Kernel Source
         run: |
-          # Pulling the exact release branch you found
           git clone --depth=1 --recurse-submodules https://github.com/pradeepdhibar/android_kernel_realme_nashc -b nashc-axion-ksu-bxx-nomount-release kernel-source
 
-      - name: ⚙️ Build Kernel
+      - name: Build Kernel
         run: |
           export KBUILD_BUILD_USER="AdamNub"
           export KBUILD_BUILD_HOST="workspace"
@@ -32,12 +31,11 @@ jobs:
           make ${args} nashc_defconfig
           make -j$(nproc) ${args}
 
-      - name: 📦 Package with AnyKernel3 & Working Script
+      - name: Package with AnyKernel3
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git* AnyKernel3/LICENSE AnyKernel3/README.md
           
-          # Write the exact working anykernel.sh you shared
           cat << 'EOF' > AnyKernel3/anykernel.sh
 ### AnyKernel3 Ramdisk Mod Script
 ## Realme 8 4G / RMX3085 / nashc
@@ -99,7 +97,7 @@ EOF
           ZIP_NAME="Nashc-Kernel-KSUN-${DATE}.zip"
           (cd AnyKernel3 && zip -r "${ZIP_NAME}" .)
 
-      - name: ☁️ Upload Artifact
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Nashc-Kernel-KSUN
